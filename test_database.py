@@ -125,3 +125,27 @@ def test_index_workload(schema):
     assert r["before"]["actual_rows"] == r["after"]["actual_rows"] == 30
     assert "Seq Scan" in r["before"]["nodes"]
     assert any("Index" in node for node in r["after"]["nodes"])
+
+def test_price_snapshot_and_constraint(schema):
+    with connect(schema) as con:
+        order(con,1,1,2)
+        con.execute("UPDATE products SET price=40 WHERE product_id=1")
+        assert snapshot(con)["orders"][0]["total"] == 64
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with connect(schema) as con:
+            con.execute("UPDATE products SET stock=-1 WHERE product_id=1")
+    with connect(schema) as con:
+        assert snapshot(con)["inventory"][0]["stock"] == 10
+
+
+def test_http_validation_and_duplicate(schema,monkeypatch):
+    import app as server
+    monkeypatch.setattr(server,"SCHEMA",schema)
+    client=server.app.test_client()
+    assert client.post("/api/orders",data="bad").status_code==415
+    assert client.post("/api/orders",json={"customer":True,"product":1,"quantity":2}).status_code==400
+    assert client.post("/api/orders",json={"customer":1,"product":1,"quantity":2},headers={"Origin":"https://other.example"}).status_code==403
+    payload={"customer":1,"product":1,"quantity":2,"request_key":str(uuid4())}
+    assert client.post("/api/orders",json=payload).status_code==201
+    assert client.post("/api/orders",json=payload).status_code==409
+    assert client.get("/api/state").get_json()["totals"]["orders"]==1

@@ -57,6 +57,7 @@ def order(con, customer, product, quantity, request_key=None):
 
 def snapshot(con):
     return {
+        "health": con.execute("SELECT current_setting('server_version') AS version, current_schema() AS schema, (SELECT count(*) FROM products WHERE stock<0) AS invalid_stock").fetchone(),
         "inventory": list(con.execute("SELECT * FROM inventory_status ORDER BY product_id")),
         "orders": list(con.execute("SELECT * FROM order_summary ORDER BY order_id DESC LIMIT 30")),
         "events": list(con.execute("""SELECT e.event_id,p.sku,e.old_stock,e.new_stock,e.changed_at

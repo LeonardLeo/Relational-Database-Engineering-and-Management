@@ -28,10 +28,14 @@ def run():
             page.locator("#rollback").click()
             expect(page.locator("#message")).to_contain_text("rolled back")
             assert state() == before
+            if label == "desktop":
+                page.screenshot(path=str(ROOT/"desktop-rollback.jpg"),type="jpeg",quality=78,full_page=True)
             page.locator("#quantity").fill("99")
             page.locator("#commit").click()
             expect(page.locator("#message")).to_contain_text("insufficient stock")
             assert state() == before
+            if label == "desktop":
+                page.screenshot(path=str(ROOT/"desktop-rejected.jpg"),type="jpeg",quality=78,full_page=True)
             page.locator("#quantity").fill("2")
             page.locator("#commit").click()
             expect(page.locator("#message")).to_contain_text("committed successfully")
@@ -43,6 +47,7 @@ def run():
                 page.locator(f'button[data-view="{view}"]').click()
                 expect(page.locator(f'button[data-view="{view}"]')).to_have_attribute("aria-pressed","true")
                 assert page.locator(".panel").count() >= 2
+                assert "Stock rule: passed" in page.locator("#health").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"),(label,view)
                 page.screenshot(path=str(ROOT/f"{label}-{view}.jpg"),type="jpeg",quality=78,full_page=True)
             assert not errors,errors
